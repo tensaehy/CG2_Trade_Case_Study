@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CG2 · Export Intelligence Calculator</title>
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,500;0,600;1,400&family=Public+Sans:wght@300;400;500;600;700&family=Roboto+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #06060a;
+    --surface: #0d0d15;
+    --surface2: #12121e;
+    --border: #1c1c2e;
+    --border2: #252538;
+    --blue: #4f9cf9;
+    --blue-dim: #1a2d4a;
+    --green: #34d399;
+    --green-dim: #0a2018;
+    --amber: #f59e0b;
+    --purple: #a78bfa;
+    --red: #f87171;
+    --text: #f0f0f5;
+    --text2: #9090a8;
+    --text3: #55556a;
+    --mono: 'Roboto Mono', monospace;
+    --sans: 'Public Sans', sans-serif;
+    --editorial: 'Lora', serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+    font-weight: 400;
+  }
+
+  /* Grid noise overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(79,156,249,0.015) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(79,156,249,0.015) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Top glow */
+  body::after {
+    content: '';
+    position: fixed;
+    top: -200px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 800px;
+    height: 400px;
+    background: radial-gradient(ellipse at center, rgba(79,156,249,0.06) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wrap { position: relative; z-index: 1; max-width: 960px; margin: 0 auto; padding: 0 32px 80px; }
+
+  /* Header */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px 32px;
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    background: rgba(6,6,10,0.92);
+    backdrop-filter: blur(12px);
+    z-index: 100;
+  }
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .logo-mark {
+    width: 34px;
+    height: 34px;
+    background: var(--blue);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-size: 13px;
+    color: #000;
+    letter-spacing: -0.03em;
+  }
+  .logo-text { font-weight: 600; font-size: 14px; color: var(--text); font-family: var(--sans); }
+  .logo-sub { font-size: 11px; color: var(--text3); font-family: var(--mono); margin-top: 1px; }
+
+  /* Step bar */
+  .step-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .step-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--text3);
+    font-family: var(--mono);
+    transition: color 0.3s;
+  }
+  .step-item.active { color: var(--blue); }
+  .step-item.done { color: var(--text2); }
+  .step-dot {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    font-weight: 600;
+    transition: all 0.3s;
+  }
+  .step-item.active .step-dot { background: var(--blue); border-color: var(--blue); color: #000; }
+  .step-item.done .step-dot { background: var(--surface2); border-color: var(--blue); color: var(--blue); }
+  .step-line { width: 20px; height: 1px; background: var(--border2); }
+
+  /* Main content area */
+  .screen { display: none; animation: fadeIn 0.4s ease; }
+  .screen.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+
+  .screen-header { text-align: center; padding: 60px 0 48px; }
+  .screen-tag {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--blue);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .screen-tag::before, .screen-tag::after {
+    content: '';
+    display: block;
+    width: 32px;
+    height: 1px;
+    background: var(--blue);
+    opacity: 0.4;
+  }
+  .screen-title { font-size: 36px; font-weight: 600; letter-spacing: -0.01em; margin-bottom: 12px; line-height: 1.15; font-family: var(--editorial); }
+  .screen-sub { font-size: 14px; color: var(--text2); font-weight: 300; font-family: var(--sans); }
+
+  /* Cargo grid */
+  .cargo-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 32px; }
+  .cargo-card {
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    padding: 22px 14px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+  .cargo-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 50% 0%, rgba(79,156,249,0.08), transparent 60%);
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .cargo-card:hover { border-color: var(--border2); transform: translateY(-2px); }
+  .cargo-card:hover::before { opacity: 1; }
+  .cargo-card.selected { border-color: var(--blue); background: var(--blue-dim); }
+  .cargo-card.selected::before { opacity: 1; }
+  .cargo-icon { font-size: 28px; margin-bottom: 10px; display: block; }
+  .cargo-name { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 4px; font-family: var(--sans); }
+  .cargo-card.selected .cargo-name { color: var(--blue); }
+  .cargo-val { font-family: var(--mono); font-size: 11px; color: var(--text3); }
+
+  /* Benchmark cards */
+  .benchmark-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    margin-bottom: 36px;
+    animation: fadeIn 0.3s ease;
+  }
+  .bench-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+  }
+  .bench-label { font-size: 11px; color: var(--text3); font-family: var(--mono); margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.06em; }
+  .bench-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .bench-type { font-size: 11px; color: var(--text3); }
+  .bench-manual { font-family: var(--mono); font-size: 12px; color: var(--red); font-weight: 500; }
+  .bench-cg2 { font-family: var(--mono); font-size: 12px; color: var(--blue); font-weight: 500; }
+  .bench-divider { height: 1px; background: var(--border); margin: 8px 0; }
+  .bench-saved { font-family: var(--mono); font-size: 12px; color: var(--green); font-weight: 600; }
+
+  /* Volume cards */
+  .volume-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 32px; }
+  .vol-card {
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    padding: 18px 20px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .vol-card:hover { border-color: var(--border2); }
+  .vol-card.selected { border-color: var(--blue); background: var(--blue-dim); }
+  .vol-name { font-size: 15px; font-weight: 600; margin-bottom: 3px; font-family: var(--editorial); }
+  .vol-card.selected .vol-name { color: var(--blue); }
+  .vol-sub { font-size: 12px; color: var(--text3); margin-bottom: 10px; font-weight: 300; }
+  .vol-ships { font-family: var(--mono); font-size: 13px; color: var(--blue); font-weight: 500; }
+
+  /* Market section */
+  .market-section { margin-bottom: 28px; }
+  .market-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text2);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .market-label .ml-note { font-size: 11px; color: var(--text3); text-transform: none; letter-spacing: 0; }
+  .market-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+  .market-pill {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 14px;
+    border-radius: 24px;
+    border: 1px solid var(--border2);
+    background: transparent;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text2);
+    transition: all 0.2s;
+    font-family: var(--sans);
+  }
+  .market-pill:hover { border-color: var(--blue); color: var(--text); }
+  .market-pill.active-current { border-color: var(--blue); background: var(--blue-dim); color: var(--blue); }
+  .market-pill.active-target { border-color: var(--green); background: var(--green-dim); color: var(--green); }
+  .market-uplift { font-family: var(--mono); font-size: 11px; opacity: 0.8; }
+
+  /* Buttons */
+  .btn-row { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
+  .btn {
+    border-radius: 8px;
+    padding: 12px 26px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    border: none;
+    font-family: var(--sans);
+    transition: all 0.2s;
+    letter-spacing: 0.01em;
+  }
+  .btn-primary { background: var(--blue); color: #000; }
+  .btn-primary:hover { background: #6aabff; transform: translateY(-1px); }
+  .btn-primary:disabled { background: var(--border2); color: var(--text3); cursor: not-allowed; transform: none; }
+  .btn-ghost { background: transparent; color: var(--text3); border: 1px solid var(--border2); }
+  .btn-ghost:hover { border-color: var(--text2); color: var(--text2); }
+  .btn-outline { background: transparent; color: var(--blue); border: 1px solid var(--blue); }
+  .btn-outline:hover { background: var(--blue-dim); }
+
+  /* Results */
+  .metric-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 20px; }
+  .metric-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px 16px;
+    position: relative;
+    overflow: hidden;
+  }
+  .metric-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+  .metric-card.c-blue::before { background: var(--blue); }
+  .metric-card.c-green::before { background: var(--green); }
+  .metric-card.c-purple::before { background: var(--purple); }
+  .metric-card.c-amber::before { background: var(--amber); }
+  .metric-lbl { font-family: var(--mono); font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 14px; }
+  .metric-val { font-size: 30px; font-weight: 600; letter-spacing: -0.01em; margin-bottom: 4px; line-height: 1; font-family: var(--editorial); }
+  .metric-val.c-blue { color: var(--blue); }
+  .metric-val.c-green { color: var(--green); }
+  .metric-val.c-purple { color: var(--purple); }
+  .metric-val.c-amber { color: var(--amber); }
+  .metric-sub { font-size: 11px; color: var(--text3); }
+
+  .results-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+  .result-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 22px;
+  }
+  .panel-title { font-family: var(--mono); font-size: 10px; color: var(--text2); text-transform: uppercase; letter-spacing: 0.15em; margin-bottom: 18px; }
+  .br-row { margin-bottom: 16px; }
+  .br-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .br-label { font-size: 13px; color: var(--text2); }
+  .br-val { font-family: var(--mono); font-size: 13px; font-weight: 600; }
+  .bar-track { height: 4px; background: var(--border2); border-radius: 2px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 2px; transition: width 1.2s cubic-bezier(0.4,0,0.2,1); }
+  .br-divider { height: 1px; background: var(--border); margin: 14px 0; }
+  .br-total-row { display: flex; justify-content: space-between; align-items: center; }
+  .br-total-label { font-size: 14px; font-weight: 700; }
+  .br-total-val { font-family: var(--mono); font-size: 16px; font-weight: 700; color: var(--amber); }
+  .time-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .time-row:last-child { border-bottom: none; }
+  .time-label { font-size: 12px; color: var(--text2); }
+  .time-saved { font-family: var(--mono); font-size: 12px; color: var(--green); font-weight: 600; }
+
+  /* CTA */
+  .cta-block {
+    background: linear-gradient(135deg, #0c1b2e 0%, #07101e 100%);
+    border: 1px solid #1e3a5f;
+    border-radius: 14px;
+    padding: 32px;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+    margin-bottom: 20px;
+  }
+  .cta-block::before {
+    content: '';
+    position: absolute;
+    top: -60px; left: 50%;
+    transform: translateX(-50%);
+    width: 300px; height: 150px;
+    background: radial-gradient(ellipse, rgba(79,156,249,0.12), transparent 70%);
+  }
+  .cta-tag { font-family: var(--mono); font-size: 11px; color: var(--blue); margin-bottom: 10px; letter-spacing: 0.08em; }
+  .cta-title { font-size: 20px; font-weight: 600; letter-spacing: 0; margin-bottom: 6px; font-family: var(--editorial); }
+  .cta-sub { font-size: 13px; color: var(--text3); font-weight: 300; font-family: var(--sans); }
+
+  /* Dividers */
+  .section-div { height: 1px; background: var(--border); margin: 32px 0; }
+
+  /* Responsive */
+  @media (max-width: 700px) {
+    .cargo-grid { grid-template-columns: repeat(3, 1fr); }
+    .benchmark-row { grid-template-columns: repeat(2, 1fr); }
+    .metric-grid { grid-template-columns: repeat(2, 1fr); }
+    .results-grid { grid-template-columns: 1fr; }
+    .volume-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-mark">CG2</div>
+    <div>
+      <div class="logo-text">CG2 · Export Intelligence</div>
+      <div class="logo-sub">Trade & Logistics Platform</div>
+    </div>
+  </div>
+  <div class="step-bar" id="stepBar"></div>
+</header>
+
+<div class="wrap">
+  <!-- STEP 1: Cargo -->
+  <div class="screen active" id="screen1">
+    <div class="screen-header">
+      <div class="screen-tag">Step 1 of 3</div>
+      <div class="screen-title">What does your company export?</div>
+      <div class="screen-sub">Select your primary cargo type to load industry benchmarks</div>
+    </div>
+    <div class="cargo-grid" id="cargoGrid"></div>
+    <div id="benchmarks" style="display:none">
+      <div class="benchmark-row" id="benchRow"></div>
+    </div>
+    <div class="btn-row">
+      <div></div>
+      <button class="btn btn-primary" id="btn1" disabled onclick="goStep(2)">Continue →</button>
+    </div>
+  </div>
+
+  <!-- STEP 2: Volume + Markets -->
+  <div class="screen" id="screen2">
+    <div class="screen-header">
+      <div class="screen-tag">Step 2 of 3</div>
+      <div class="screen-title">Scale & market reach</div>
+      <div class="screen-sub">Your current operation size and where you want to grow</div>
+    </div>
+
+    <div style="font-family: var(--mono); font-size: 11px; color: var(--text2); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 14px;">Monthly shipment volume</div>
+    <div class="volume-grid" id="volGrid"></div>
+
+    <div class="section-div"></div>
+
+    <div class="market-section">
+      <div class="market-label">Current markets <span class="ml-note">— where you export today</span></div>
+      <div class="market-pills" id="currentPills"></div>
+    </div>
+
+    <div class="market-section" style="margin-top:24px;">
+      <div class="market-label">Target markets <span class="ml-note">— where CG2 unlocks access</span></div>
+      <div class="market-pills" id="targetPills"></div>
+    </div>
+
+    <div class="section-div"></div>
+    <div class="btn-row">
+      <button class="btn btn-ghost" onclick="goStep(1)">← Back</button>
+      <button class="btn btn-primary" id="btn2" disabled onclick="calculate()">Calculate impact →</button>
+    </div>
+  </div>
+
+  <!-- STEP 3: Results -->
+  <div class="screen" id="screen3">
+    <div class="screen-header" style="padding-bottom: 40px;">
+      <div class="screen-tag">Impact Projection</div>
+      <div class="screen-title" id="resultTitle"></div>
+      <div class="screen-sub" id="resultSub"></div>
+    </div>
+
+    <div class="metric-grid" id="metricGrid"></div>
+    <div class="results-grid" id="resultsGrid"></div>
+    <div class="cta-block">
+      <div class="cta-tag">READY TO DEPLOY</div>
+      <div class="cta-title">CG2 can be operational within 90 days</div>
+      <div class="cta-sub">One MOU. One press release. A nation open for global AI investment.</div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-ghost" onclick="restart()">← Start over</button>
+      <button class="btn btn-outline" onclick="goStep(2)">← Adjust inputs</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const CARGO = [
+  { id:"rice",   label:"Rice",         icon:"🌾", value:50000, docH:8,  compH:4,   freightH:2.5, vols:{small:4, medium:8,  large:15} },
+  { id:"seafood",label:"Seafood",      icon:"🐠", value:35000, docH:9,  compH:5,   freightH:2.5, vols:{small:3, medium:6,  large:12} },
+  { id:"timber", label:"Timber",       icon:"🪵", value:65000, docH:7,  compH:3.5, freightH:3,   vols:{small:3, medium:6,  large:10} },
+  { id:"gold",   label:"Gold",         icon:"⛏️", value:150000,docH:10, compH:6,   freightH:3,   vols:{small:2, medium:4,  large:8 } },
+  { id:"agri",   label:"Agricultural", icon:"🌿", value:30000, docH:7,  compH:3.5, freightH:2,   vols:{small:5, medium:10, large:18} },
+];
+
+const VOLUMES = [
+  { id:"small",  label:"Small",  sub:"1–5 shipments/month" },
+  { id:"medium", label:"Medium", sub:"6–10 shipments/month" },
+  { id:"large",  label:"Large",  sub:"10+ shipments/month" },
+];
+
+const MARKETS = [
+  { id:"caribbean",  label:"Caribbean",        flag:"🏝️", uplift:120000 },
+  { id:"us_ca",      label:"US / Canada",       flag:"🇺🇸", uplift:280000 },
+  { id:"uk_eu",      label:"UK / Europe",       flag:"🇪🇺", uplift:350000 },
+  { id:"china",      label:"China / Asia",      flag:"🇨🇳", uplift:500000 },
+  { id:"middle_east",label:"Middle East",       flag:"🕌", uplift:400000 },
+  { id:"india",      label:"India / Bangladesh",flag:"🇮🇳", uplift:320000 },
+];
+
+const CG2_DOC = 0.42, CG2_COMP = 0.08, CG2_FREIGHT = 0.42, BUYER_MANUAL = 20, BUYER_CG2 = 0.75;
+
+let state = { cargo: null, volume: null, current: ["caribbean"], target: [] };
+
+function fmt(n) {
+  if (n >= 1000000) return "$" + (n/1000000).toFixed(2) + "M";
+  if (n >= 1000) return "$" + (n/1000).toFixed(0) + "K";
+  return "$" + n;
+}
+
+function renderStepBar(active) {
+  const steps = ["Cargo","Markets","Results"];
+  document.getElementById("stepBar").innerHTML = steps.map((s,i) => `
+    <div class="step-item ${i+1===active?'active':i+1<active?'done':''}">
+      <div class="step-dot">${i+1<active?'✓':i+1}</div>
+      <span>${s}</span>
+    </div>
+    ${i<2?'<div class="step-line"></div>':''}
+  `).join('');
+}
+
+function renderCargo() {
+  document.getElementById("cargoGrid").innerHTML = CARGO.map(c => `
+    <div class="cargo-card ${state.cargo===c.id?'selected':''}" onclick="selectCargo('${c.id}')">
+      <span class="cargo-icon">${c.icon}</span>
+      <div class="cargo-name">${c.label}</div>
+      <div class="cargo-val">${fmt(c.value)} avg/shipment</div>
+    </div>
+  `).join('');
+}
+
+function selectCargo(id) {
+  state.cargo = id;
+  renderCargo();
+  document.getElementById("btn1").disabled = false;
+  showBenchmarks(id);
+}
+
+function showBenchmarks(id) {
+  const c = CARGO.find(x => x.id === id);
+  const benches = [
+    { label:"Document prep",    manual:`${c.docH}h`,    cg2:"25 min",   saved:`${(c.docH-CG2_DOC).toFixed(1)}h` },
+    { label:"Compliance check", manual:`${c.compH}h`,   cg2:"5 min",    saved:`${(c.compH-CG2_COMP).toFixed(1)}h` },
+    { label:"Freight booking",  manual:`${c.freightH}h`,cg2:"25 min",   saved:`${(c.freightH-CG2_FREIGHT).toFixed(1)}h` },
+    { label:"Buyer discovery",  manual:"20h/month",     cg2:"45 min/mo",saved:"19.25h/mo" },
+  ];
+  document.getElementById("benchRow").innerHTML = benches.map(b => `
+    <div class="bench-card">
+      <div class="bench-label">${b.label}</div>
+      <div class="bench-row"><span class="bench-type">Manual</span><span class="bench-manual">${b.manual}</span></div>
+      <div class="bench-row"><span class="bench-type">With CG2</span><span class="bench-cg2">${b.cg2}</span></div>
+      <div class="bench-divider"></div>
+      <div class="bench-saved">↓ ${b.saved} saved</div>
+    </div>
+  `).join('');
+  document.getElementById("benchmarks").style.display = "block";
+}
+
+function renderVolumes() {
+  const c = CARGO.find(x => x.id === state.cargo);
+  document.getElementById("volGrid").innerHTML = VOLUMES.map(v => `
+    <div class="vol-card ${state.volume===v.id?'selected':''}" onclick="selectVolume('${v.id}')">
+      <div class="vol-name">${v.label}</div>
+      <div class="vol-sub">${v.sub}</div>
+      <div class="vol-ships">${c?c.vols[v.id]:''} shipments / month</div>
+    </div>
+  `).join('');
+}
+
+function selectVolume(id) {
+  state.volume = id;
+  renderVolumes();
+  document.getElementById("btn2").disabled = !state.volume;
+}
+
+function renderMarkets() {
+  document.getElementById("currentPills").innerHTML = MARKETS.map(m => `
+    <div class="market-pill ${state.current.includes(m.id)?'active-current':''}" onclick="toggleCurrent('${m.id}')">
+      <span>${m.flag}</span><span>${m.label}</span>
+    </div>
+  `).join('');
+
+  const avail = MARKETS.filter(m => !state.current.includes(m.id));
+  document.getElementById("targetPills").innerHTML = avail.map(m => `
+    <div class="market-pill ${state.target.includes(m.id)?'active-target':''}" onclick="toggleTarget('${m.id}')">
+      <span>${m.flag}</span><span>${m.label}</span>
+      ${state.target.includes(m.id)?`<span class="market-uplift">+${fmt(m.uplift)}/yr</span>`:''}
+    </div>
+  `).join('');
+}
+
+function toggleCurrent(id) {
+  state.current = state.current.includes(id) ? state.current.filter(x=>x!==id) : [...state.current,id];
+  state.target = state.target.filter(x => !state.current.includes(x));
+  renderMarkets();
+}
+
+function toggleTarget(id) {
+  state.target = state.target.includes(id) ? state.target.filter(x=>x!==id) : [...state.target,id];
+  renderMarkets();
+}
+
+function calculate() {
+  const c = CARGO.find(x => x.id === state.cargo);
+  const ships = c.vols[state.volume];
+  const savedPerShip = (c.docH-CG2_DOC) + (c.compH-CG2_COMP) + (c.freightH-CG2_FREIGHT);
+  const monthlyHours = Math.round(savedPerShip * ships + (BUYER_MANUAL - BUYER_CG2));
+  const annualHours = monthlyHours * 12;
+  const hoursPerShip = c.docH + c.compH + c.freightH;
+  const addShips = Math.floor((monthlyHours / hoursPerShip)) * 12;
+  const addShipRev = addShips * c.value;
+  const newMktRev = state.target.reduce((s,id) => s + (MARKETS.find(m=>m.id===id)?.uplift||0), 0);
+  const total = addShipRev + newMktRev;
+
+  renderResults({ monthlyHours, annualHours, addShips, addShipRev, newMktRev, total, ships, c });
+  goStep(3);
+}
+
+function renderResults(r) {
+  document.getElementById("resultTitle").innerHTML =
+    `CG2 unlocks <span style="color:var(--blue)">${fmt(r.total)}</span> in annual revenue`;
+  document.getElementById("resultSub").textContent =
+    `Based on industry benchmarks · ${CARGO.find(x=>x.id===state.cargo).label} · ${state.volume} volume`;
+
+  const metrics = [
+    { lbl:"Hours saved / year",         val:r.annualHours,  suffix:"h",  cls:"c-blue",   sub:`${r.monthlyHours}h reclaimed per month` },
+    { lbl:"Additional shipments / yr",  val:r.addShips,     suffix:"",   cls:"c-green",  sub:`On top of ${r.ships*12} existing` },
+    { lbl:"New markets unlocked",       val:state.target.length, suffix:"", cls:"c-purple", sub: state.target.length ? state.target.map(id=>MARKETS.find(m=>m.id===id)?.label).join(", ") : "No new markets selected" },
+    { lbl:"Total revenue uplift",       val:r.total,        suffix:"",   cls:"c-amber",  sub:"Projected annual increase", currency:true },
+  ];
+  document.getElementById("metricGrid").innerHTML = metrics.map(m => `
+    <div class="metric-card ${m.cls}">
+      <div class="metric-lbl">${m.lbl}</div>
+      <div class="metric-val ${m.cls} counter" data-target="${m.val}" data-currency="${m.currency||false}" data-suffix="${m.suffix}">0</div>
+      <div class="metric-sub">${m.sub}</div>
+    </div>
+  `).join('');
+
+  const ship_pct = r.total > 0 ? Math.round((r.addShipRev/r.total)*100) : 0;
+  const mkt_pct  = r.total > 0 ? Math.round((r.newMktRev/r.total)*100) : 0;
+
+  document.getElementById("resultsGrid").innerHTML = `
+    <div class="result-panel">
+      <div class="panel-title">Revenue breakdown</div>
+      <div class="br-row">
+        <div class="br-top"><span class="br-label">Additional shipment capacity</span><span class="br-val" style="color:var(--blue)">${fmt(r.addShipRev)}</span></div>
+        <div class="bar-track"><div class="bar-fill" style="width:0%;background:var(--blue)" data-width="${ship_pct}%"></div></div>
+      </div>
+      <div class="br-row">
+        <div class="br-top"><span class="br-label">New market revenue</span><span class="br-val" style="color:var(--green)">${fmt(r.newMktRev)}</span></div>
+        <div class="bar-track"><div class="bar-fill" style="width:0%;background:var(--green)" data-width="${mkt_pct}%"></div></div>
+      </div>
+      <div class="br-divider"></div>
+      <div class="br-total-row"><span class="br-total-label">Total annual uplift</span><span class="br-total-val">${fmt(r.total)}</span></div>
+    </div>
+    <div class="result-panel">
+      <div class="panel-title">Time reclaimed per shipment</div>
+      ${['Document preparation','Compliance check','Freight booking'].map((label,i) => {
+        const cargo = CARGO.find(x=>x.id===state.cargo);
+        const saved = [cargo.docH-CG2_DOC, cargo.compH-CG2_COMP, cargo.freightH-CG2_FREIGHT][i];
+        return `<div class="time-row"><span class="time-label">${label}</span><span class="time-saved">↓ ${saved.toFixed(1)}h per shipment</span></div>`;
+      }).join('')}
+      <div class="time-row"><span class="time-label">Buyer discovery</span><span class="time-saved">↓ 19.25h per month</span></div>
+      <div class="br-divider"></div>
+      <div class="time-row">
+        <span class="time-label" style="font-weight:700;color:var(--text)">Total saved / year</span>
+        <span class="time-saved" style="font-size:14px;">${r.annualHours}h</span>
+      </div>
+    </div>
+  `;
+
+  // Animate counters and bars after short delay
+  setTimeout(() => {
+    document.querySelectorAll('.counter').forEach(el => {
+      const target = parseInt(el.dataset.target);
+      const isCurrency = el.dataset.currency === "true";
+      const suffix = el.dataset.suffix;
+      animateCounter(el, target, isCurrency, suffix);
+    });
+    document.querySelectorAll('.bar-fill[data-width]').forEach(el => {
+      el.style.width = el.dataset.width;
+    });
+  }, 150);
+}
+
+function animateCounter(el, target, isCurrency, suffix) {
+  const duration = 1800;
+  const start = performance.now();
+  function update(now) {
+    const t = Math.min((now - start) / duration, 1);
+    const ease = 1 - Math.pow(1-t, 3);
+    const val = Math.floor(ease * target);
+    el.textContent = isCurrency ? fmt(val) : val.toLocaleString() + suffix;
+    if (t < 1) requestAnimationFrame(update);
+    else el.textContent = isCurrency ? fmt(target) : target.toLocaleString() + suffix;
+  }
+  requestAnimationFrame(update);
+}
+
+function goStep(n) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById("screen"+n).classList.add('active');
+  renderStepBar(n);
+  if (n === 2) { renderVolumes(); renderMarkets(); }
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+
+function restart() {
+  state = { cargo:null, volume:null, current:["caribbean"], target:[] };
+  document.getElementById("btn1").disabled = true;
+  document.getElementById("benchmarks").style.display = "none";
+  renderCargo();
+  goStep(1);
+}
+
+// Init
+renderStepBar(1);
+renderCargo();
+</script>
+</body>
+</html>
